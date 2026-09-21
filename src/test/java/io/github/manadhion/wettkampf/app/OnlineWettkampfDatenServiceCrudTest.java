@@ -153,7 +153,7 @@ class OnlineWettkampfDatenServiceCrudTest {
     }
 
     @Test
-    void entferntAktuelleZuordnungUndSynchronisiertUnveraenderteHistorie() throws Exception {
+    void entferntAlleErgebnisseDerNeuestenSaisonUndErhaeltAndereSchuetzenUndHistorie() throws Exception {
         SpeicherApi api = new SpeicherApi();
         try (OnlineWettkampfDatenService service = new OnlineWettkampfDatenService(api)) {
             service.saisonAnlegen(new Saison("alt", 2526));
@@ -165,21 +165,28 @@ class OnlineWettkampfDatenServiceCrudTest {
                 service.wettkampftagAnlegen(new Wettkampftage(saison, LocalDate.of(2026, 9, 1), "Verein", saison));
                 service.ergebnisSpeichern("s", saison, 552);
             }
+            service.wettkampftagAnlegen(new Wettkampftage("zweiter", LocalDate.of(2026, 9, 2), "Verein", "neu"));
+            service.ergebnisSpeichern("s", "zweiter", 540);
+            service.schuetzeAnlegen(new Schuetze("anderer", "Anna", "Muster", "team", "klasse"));
+            service.ergebnisSpeichern("anderer", "neu", 500);
 
             assertEquals(1, service.schuetzeAusMannschaftEntfernen("s"));
-            assertTrue(service.schuetzenVonMannschaft("team").isEmpty());
-            for (String saison : List.of("alt", "neu")) {
-                assertEquals(552, service.ergebnisFuer("s", saison).getErgebnis());
-                assertEquals(552, service.gesamtErgebnisBeste3("team", saison));
-                assertNotNull(service.saisonSchuetzeFinden(saison, "s"));
-            }
+            assertEquals(List.of("anderer"), service.schuetzenVonMannschaft("team").stream().map(Schuetze::getId).toList());
+            assertEquals(552, service.ergebnisFuer("s", "alt").getErgebnis());
+            assertEquals(552, service.gesamtErgebnisBeste3("team", "alt"));
+            assertNotNull(service.saisonSchuetzeFinden("alt", "s"));
+            assertNull(service.ergebnisFuer("s", "neu"));
+            assertNull(service.saisonSchuetzeFinden("neu", "s"));
+            assertNull(service.ergebnisFuer("s", "zweiter"));
+            assertEquals(500, service.gesamtErgebnisBeste3("team", "neu"));
             warteAufSynchronisation(service);
             assertNull(api.snapshot.schuetzen().getFirst().mannschaftId());
             assertEquals(2, api.snapshot.ergebnisse().size());
             assertEquals(2, api.snapshot.saisonSchuetzen().size());
         }
         try (OnlineWettkampfDatenService neuGeladen = new OnlineWettkampfDatenService(api)) {
-            assertTrue(neuGeladen.schuetzenVonMannschaft("team").isEmpty());
+            assertEquals(1, neuGeladen.schuetzenVonMannschaft("team").size());
+            assertNull(neuGeladen.ergebnisFuer("s", "neu"));
             assertEquals(552, neuGeladen.gesamtErgebnisBeste3("team", "alt"));
         }
     }

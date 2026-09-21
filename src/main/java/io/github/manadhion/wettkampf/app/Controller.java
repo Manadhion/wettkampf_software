@@ -755,7 +755,7 @@ public class Controller {
         int entfernt = datenService.schuetzeAusMannschaftEntfernen(id);
 
         if (entfernt > 0) {
-            alert.infoAlert("Schütze wurde aus der Mannschaft entfernt. Bisherige Ergebnisse bleiben erhalten.");
+            alert.infoAlert("Schütze wurde aus der Mannschaft entfernt. Ergebnisse und Meldung der neuesten Saison wurden gelöscht. Ältere Saisons bleiben erhalten.");
             viewMain.mannschaftComboAktualisieren();
         }
         else {

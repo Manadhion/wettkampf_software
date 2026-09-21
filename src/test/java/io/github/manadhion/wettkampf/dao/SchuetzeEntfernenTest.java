@@ -15,7 +15,7 @@ import io.github.manadhion.wettkampf.data.*;
 
 class SchuetzeEntfernenTest extends SQLiteTestbasis {
     @Test
-    void migriertBestehendeTabelleUndErhaeltErgebnisseSowieSaisonmeldungen() throws Exception {
+    void migriertUndEntferntNurErgebnisseUndMeldungDerNeuestenSaison() throws Exception {
         // Alte Tabellenform nachbilden, inklusive der bisherigen NOT-NULL-Bedingung.
         try (Connection con = DBController.getConnection(); Statement stmt = con.createStatement()) {
             stmt.execute("PRAGMA foreign_keys=OFF");
@@ -36,15 +36,21 @@ class SchuetzeEntfernenTest extends SQLiteTestbasis {
             service.ergebnisSpeichern("s", saison, 552);
         }
 
+        service.wettkampftagAnlegen(new Wettkampftage("zweiter", LocalDate.of(2026, 9, 2), "Verein", "neu"));
+        service.ergebnisSpeichern("s", "zweiter", 540);
+        service.schuetzeAnlegen(new Schuetze("anderer", "Anna", "Muster", "team", "klasse"));
+        service.ergebnisSpeichern("anderer", "neu", 500);
         service.initialisieren();
         assertEquals(1, service.schuetzeAusMannschaftEntfernen("s"));
         service.initialisieren(); // Erneutes Öffnen darf die entfernte Zuordnung nicht wiederherstellen.
-        assertTrue(service.schuetzenVonMannschaft("team").isEmpty());
-        for (String saison : List.of("alt", "neu")) {
-            assertEquals(552, service.ergebnisFuer("s", saison).getErgebnis());
-            assertEquals(552, service.gesamtErgebnisBeste3("team", saison));
-            assertEquals("team", service.saisonSchuetzeFinden(saison, "s").getMannschaftID());
-        }
+        assertEquals(List.of("anderer"), service.schuetzenVonMannschaft("team").stream().map(Schuetze::getId).toList());
+        assertEquals(552, service.ergebnisFuer("s", "alt").getErgebnis());
+        assertEquals(552, service.gesamtErgebnisBeste3("team", "alt"));
+        assertEquals("team", service.saisonSchuetzeFinden("alt", "s").getMannschaftID());
+        assertNull(service.ergebnisFuer("s", "neu"));
+        assertNull(service.saisonSchuetzeFinden("neu", "s"));
+        assertNull(service.ergebnisFuer("s", "zweiter"));
+        assertEquals(500, service.gesamtErgebnisBeste3("team", "neu"));
         assertEquals(0, service.schuetzeAusMannschaftEntfernen("fehlt"));
         try (Connection con = DBController.getConnection(); Statement stmt = con.createStatement();
                 var rs = stmt.executeQuery("PRAGMA foreign_key_check")) {

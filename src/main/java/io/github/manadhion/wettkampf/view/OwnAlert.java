@@ -133,7 +133,7 @@ public class OwnAlert {
         Alert altertLoeschen = new Alert(AlertType.CONFIRMATION);
         altertLoeschen.setTitle("Löschvorgang");
         altertLoeschen.setHeaderText("Wollen Sie diesen Schützen aus der aktuellen Mannschaft entfernen?");
-        altertLoeschen.setContentText("Der Schütze, seine bisherigen Ergebnisse und Saisonmeldungen bleiben erhalten.");
+        altertLoeschen.setContentText("Alle Ergebnisse und die Saisonmeldung dieses Schützen in der neuesten angelegten Saison werden gelöscht – unabhängig von der angezeigten Saison. Ergebnisse und Meldungen älterer Saisons bleiben erhalten.");
         Optional<ButtonType> result = altertLoeschen.showAndWait();
 		return result.isPresent() && result.get() == ButtonType.OK; //true zurück wenn mit ok bestätigt wurde
     }

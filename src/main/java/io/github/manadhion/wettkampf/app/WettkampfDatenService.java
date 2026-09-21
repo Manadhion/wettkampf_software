@@ -38,7 +38,7 @@ public interface WettkampfDatenService {
     void schuetzeAktualisieren(Schuetze schuetze);
     int schuetzeLoeschen(String id);
 
-    /** Entfernt die aktuelle Mannschaftszuordnung; Saisonmeldungen und Ergebnisse bleiben erhalten. */
+    /** Entfernt aktuelle Zuordnung und Ergebnisse/Meldung der Saison mit der höchsten Jahreszahl; ältere bleiben erhalten. */
     int schuetzeAusMannschaftEntfernen(String id);
 
     List<Altersklasse> alleAltersklassen();

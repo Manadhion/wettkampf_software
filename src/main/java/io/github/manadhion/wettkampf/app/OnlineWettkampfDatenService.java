@@ -224,6 +224,13 @@ public final class OnlineWettkampfDatenService implements WettkampfDatenService,
         aendern(() -> {
             vorhanden(schuetzen, id, "Schuetze");
             OnlineSchuetze w = schuetzen.get(id);
+            saisons.values().stream().max(Comparator.comparingInt(OnlineSaison::name)).ifPresent(saison -> {
+                Set<String> tage = wettkampftage.values().stream()
+                        .filter(tag -> saison.id().equals(tag.saisonId()))
+                        .map(OnlineWettkampftag::id).collect(java.util.stream.Collectors.toSet());
+                ergebnisse.values().removeIf(e -> id.equals(e.schuetzeId()) && tage.contains(e.wettkampftagId()));
+                saisonSchuetzen.remove(saisonSchuetzeSchluessel(saison.id(), id));
+            });
             schuetzen.put(id, new OnlineSchuetze(w.id(), w.vorname(), w.nachname(), null, w.altersklasseId()));
         });
         return 1;

@@ -160,15 +160,35 @@ public class SchuetzeDAO {
     }
 
     /**
-     * Aktuelle Mannschaftszuordnung entfernen, ohne historische Daten zu löschen.
+     * Aktuelle Zuordnung sowie Ergebnisse und Meldung der neuesten Saison entfernen.
      * @param id id des Schützen
      * @return Anzahl der aktualisierten Zeilen
      */
     public int ausMannschaftEntfernen(String id) {
-        try (Connection con = DBController.getConnection();
-                PreparedStatement ps = con.prepareStatement("UPDATE schuetze SET mannschaftid=NULL WHERE id=?")) {
-            ps.setString(1, id);
-            return ps.executeUpdate();
+        try (Connection con = DBController.getConnection()) {
+            con.setAutoCommit(false);
+            try {
+                int anzahl;
+                try (PreparedStatement ps = con.prepareStatement("UPDATE schuetze SET mannschaftid=NULL WHERE id=?")) {
+                    ps.setString(1, id);
+                    anzahl = ps.executeUpdate();
+                }
+                String neueste = "(SELECT id FROM saison ORDER BY name DESC LIMIT 1)";
+                try (PreparedStatement ps = con.prepareStatement("DELETE FROM ergebnisse WHERE schuetzeID=? "
+                        + "AND wettkampftagID IN (SELECT id FROM wettkampftage WHERE saisonID=" + neueste + ")")) {
+                    ps.setString(1, id);
+                    ps.executeUpdate();
+                }
+                try (PreparedStatement ps = con.prepareStatement("DELETE FROM saison_schuetze WHERE schuetzeID=? AND saisonID=" + neueste)) {
+                    ps.setString(1, id);
+                    ps.executeUpdate();
+                }
+                con.commit();
+                return anzahl;
+            } catch (SQLException e) {
+                con.rollback();
+                throw e;
+            }
         } catch (SQLException e) {
             throw new RuntimeException("Schütze konnte nicht aus der Mannschaft entfernt werden", e);
         }
