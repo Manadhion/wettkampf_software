@@ -132,7 +132,8 @@ public class OwnAlert {
 	public boolean schuetzeBestaetigen() {
         Alert altertLoeschen = new Alert(AlertType.CONFIRMATION);
         altertLoeschen.setTitle("Löschvorgang");
-        altertLoeschen.setHeaderText("Wollen Sie diesen Schützen wirklich Löschen?");
+        altertLoeschen.setHeaderText("Wollen Sie diesen Schützen aus der aktuellen Mannschaft entfernen?");
+        altertLoeschen.setContentText("Der Schütze, seine bisherigen Ergebnisse und Saisonmeldungen bleiben erhalten.");
         Optional<ButtonType> result = altertLoeschen.showAndWait();
 		return result.isPresent() && result.get() == ButtonType.OK; //true zurück wenn mit ok bestätigt wurde
     }

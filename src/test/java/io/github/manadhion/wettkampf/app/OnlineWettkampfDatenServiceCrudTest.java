@@ -152,6 +152,38 @@ class OnlineWettkampfDatenServiceCrudTest {
         }
     }
 
+    @Test
+    void entferntAktuelleZuordnungUndSynchronisiertUnveraenderteHistorie() throws Exception {
+        SpeicherApi api = new SpeicherApi();
+        try (OnlineWettkampfDatenService service = new OnlineWettkampfDatenService(api)) {
+            service.saisonAnlegen(new Saison("alt", 2526));
+            service.saisonAnlegen(new Saison("neu", 2627));
+            service.altersklasseAnlegen(new Altersklasse("klasse", "Herren"));
+            service.mannschaftAnlegen(new Mannschaft("team", "Team", null, null));
+            service.schuetzeAnlegen(new Schuetze("s", "Max", "Muster", "team", "klasse"));
+            for (String saison : List.of("alt", "neu")) {
+                service.wettkampftagAnlegen(new Wettkampftage(saison, LocalDate.of(2026, 9, 1), "Verein", saison));
+                service.ergebnisSpeichern("s", saison, 552);
+            }
+
+            assertEquals(1, service.schuetzeAusMannschaftEntfernen("s"));
+            assertTrue(service.schuetzenVonMannschaft("team").isEmpty());
+            for (String saison : List.of("alt", "neu")) {
+                assertEquals(552, service.ergebnisFuer("s", saison).getErgebnis());
+                assertEquals(552, service.gesamtErgebnisBeste3("team", saison));
+                assertNotNull(service.saisonSchuetzeFinden(saison, "s"));
+            }
+            warteAufSynchronisation(service);
+            assertNull(api.snapshot.schuetzen().getFirst().mannschaftId());
+            assertEquals(2, api.snapshot.ergebnisse().size());
+            assertEquals(2, api.snapshot.saisonSchuetzen().size());
+        }
+        try (OnlineWettkampfDatenService neuGeladen = new OnlineWettkampfDatenService(api)) {
+            assertTrue(neuGeladen.schuetzenVonMannschaft("team").isEmpty());
+            assertEquals(552, neuGeladen.gesamtErgebnisBeste3("team", "alt"));
+        }
+    }
+
     private Schuetze schuetze(String id, String vorname, Mannschaft mannschaft) {
         return new Schuetze(id, vorname, "Muster", mannschaft.getId(), "klasse");
     }

@@ -25,13 +25,45 @@ public class SchuetzeDAO {
                 + "id TEXT PRIMARY KEY,"
                 + "vorname TEXT NOT NULL,"
                 + "nachname TEXT NOT NULL,"
-                + "mannschaftid TEXT REFERENCES mannschaft(id) NOT NULL,"   //Referenz zur id der Mannschaft des Schützen
+                + "mannschaftid TEXT REFERENCES mannschaft(id),"   //Aktuelle Zuordnung; historische Meldungen bleiben separat erhalten
                 + "altersKlasse TEXT REFERENCES altersklasse(id) NOT NULL"   //Welcher Altersklasse der Schütze angehört, z.B. Jugend, Herren usw.
                 + ")";
         
         try (Connection con = DBController.getConnection();
             Statement stmt = con.createStatement()) {
                 stmt.execute(sql);
+                boolean migrationNoetig = false;
+                try (ResultSet spalten = stmt.executeQuery("PRAGMA table_info(schuetze)")) {
+                    while (spalten.next()) {
+                        if ("mannschaftid".equalsIgnoreCase(spalten.getString("name"))) {
+                            migrationNoetig = spalten.getInt("notnull") != 0;
+                        }
+                    }
+                }
+                if (migrationNoetig) {
+                    // SQLite kann NOT NULL nur durch einen transaktionalen Tabellenneuaufbau entfernen.
+                    stmt.execute("PRAGMA foreign_keys = OFF");
+                    con.setAutoCommit(false);
+                    try {
+                        stmt.execute("CREATE TABLE schuetze_neu (id TEXT PRIMARY KEY, "
+                                + "vorname TEXT NOT NULL, nachname TEXT NOT NULL, "
+                                + "mannschaftid TEXT REFERENCES mannschaft(id), "
+                                + "altersKlasse TEXT REFERENCES altersklasse(id) NOT NULL)");
+                        stmt.executeUpdate("INSERT INTO schuetze_neu SELECT id,vorname,nachname,mannschaftid,altersKlasse FROM schuetze");
+                        stmt.execute("DROP TABLE schuetze");
+                        stmt.execute("ALTER TABLE schuetze_neu RENAME TO schuetze");
+                        try (ResultSet fehler = stmt.executeQuery("PRAGMA foreign_key_check")) {
+                            if (fehler.next()) throw new SQLException("Ungültige Fremdschlüssel nach Schützenmigration");
+                        }
+                        con.commit();
+                    } catch (SQLException e) {
+                        con.rollback();
+                        throw e;
+                    } finally {
+                        con.setAutoCommit(true);
+                        stmt.execute("PRAGMA foreign_keys = ON");
+                    }
+                }
         } catch (SQLException e) {
 	        throw new RuntimeException("Tabelle 'schuetze' konnte nicht angelegt werden", e);
 	    }
@@ -128,9 +160,24 @@ public class SchuetzeDAO {
     }
 
     /**
-     * Schütze löschen, falls falsch eingetragen oder ausgefallen.
-     * @param id id des zu löschenden Schützen
-     * @return Anzahl der gelöschten Zeilen, größer 0 wenn das Löschen erfolgreich war
+     * Aktuelle Mannschaftszuordnung entfernen, ohne historische Daten zu löschen.
+     * @param id id des Schützen
+     * @return Anzahl der aktualisierten Zeilen
+     */
+    public int ausMannschaftEntfernen(String id) {
+        try (Connection con = DBController.getConnection();
+                PreparedStatement ps = con.prepareStatement("UPDATE schuetze SET mannschaftid=NULL WHERE id=?")) {
+            ps.setString(1, id);
+            return ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException("Schütze konnte nicht aus der Mannschaft entfernt werden", e);
+        }
+    }
+
+    /**
+     * Unbenutzten Schützen endgültig löschen.
+     * @param id id des Schützen
+     * @return Anzahl der gelöschten Zeilen
      */
     public int delete(String id) {
         String sql = "DELETE FROM schuetze WHERE id=? "

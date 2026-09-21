@@ -25,7 +25,7 @@ public final class FachdatenModelle {
     }
 
     public record Schuetze(@NotNull UUID id, @NotBlank String vorname,
-            @NotBlank String nachname, @NotNull UUID mannschaftId,
+            @NotBlank String nachname, UUID mannschaftId,
             @NotNull UUID altersklasseId) {
     }
 

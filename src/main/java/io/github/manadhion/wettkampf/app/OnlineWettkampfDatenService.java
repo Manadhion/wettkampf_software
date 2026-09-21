@@ -220,6 +220,15 @@ public final class OnlineWettkampfDatenService implements WettkampfDatenService,
     @Override public void schuetzeAktualisieren(Schuetze w) {
         aendern(() -> { vorhanden(schuetzen, w.getId(), "Schuetze"); schuetzen.put(w.getId(), online(w)); });
     }
+    @Override public int schuetzeAusMannschaftEntfernen(String id) {
+        aendern(() -> {
+            vorhanden(schuetzen, id, "Schuetze");
+            OnlineSchuetze w = schuetzen.get(id);
+            schuetzen.put(id, new OnlineSchuetze(w.id(), w.vorname(), w.nachname(), null, w.altersklasseId()));
+        });
+        return 1;
+    }
+
     @Override public int schuetzeLoeschen(String id) {
         aendern(() -> {
             if (ergebnisse.values().stream().anyMatch(w -> id.equals(w.schuetzeId()))

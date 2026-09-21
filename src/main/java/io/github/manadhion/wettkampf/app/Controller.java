@@ -738,28 +738,28 @@ public class Controller {
     }
 
     /**
-     * Vor dem Löschen eines Schützen nachfragen und bei Bestätigung löschen.
-     * @param id id des zu löschenden Schützen
+     * Vor dem Entfernen der aktuellen Mannschaftszuordnung nachfragen.
+     * @param id id des Schützen
      */
     public void schuetzeLöschenWarnen(String id) {
-        if (alert.alterBestaetigen()) { //Wenn mit ok bestätigt wurde
+        if (alert.schuetzeBestaetigen()) { //Wenn mit ok bestätigt wurde
            schuetzeLoeschen(id);
         }
     }
 
     /**
-     * Schütze aus der Datenbank löschen und das Hauptfenster aktualisieren.
-     * @param id id des zu löschenden Schützen
+     * Aktuelle Mannschaftszuordnung entfernen und das Hauptfenster aktualisieren.
+     * @param id id des Schützen
      */
     public void schuetzeLoeschen(String id) {
-        int geloescht = datenService.schuetzeLoeschen(id);
+        int entfernt = datenService.schuetzeAusMannschaftEntfernen(id);
 
-        if (geloescht > 0) { //Wenn tatsächlich etwas gelöscht wurde
-            alert.infoAlert("Schütze wurde gelöscht");
+        if (entfernt > 0) {
+            alert.infoAlert("Schütze wurde aus der Mannschaft entfernt. Bisherige Ergebnisse bleiben erhalten.");
             viewMain.mannschaftComboAktualisieren();
         }
         else {
-            alert.errorAlert("Schütze konnte nicht gelöscht werden!");
+            alert.errorAlert("Schütze konnte nicht aus der Mannschaft entfernt werden!");
         }
     }
 

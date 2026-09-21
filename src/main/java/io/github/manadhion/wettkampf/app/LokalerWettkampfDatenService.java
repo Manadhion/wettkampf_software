@@ -54,6 +54,7 @@ public final class LokalerWettkampfDatenService implements WettkampfDatenService
     @Override public void schuetzeAnlegen(Schuetze wert) { new SchuetzeDAO().insert(wert); }
     @Override public void schuetzeAktualisieren(Schuetze wert) { new SchuetzeDAO().update(wert); }
     @Override public int schuetzeLoeschen(String id) { return new SchuetzeDAO().delete(id); }
+    @Override public int schuetzeAusMannschaftEntfernen(String id) { return new SchuetzeDAO().ausMannschaftEntfernen(id); }
 
     @Override public List<Altersklasse> alleAltersklassen() { return new AltersklasseDAO().alleAltersklassen(); }
     @Override public void altersklasseAnlegen(Altersklasse wert) { new AltersklasseDAO().insert(wert); }

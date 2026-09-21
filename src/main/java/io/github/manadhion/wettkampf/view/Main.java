@@ -496,7 +496,7 @@ public class Main extends Application {
         sMinusButton.setDisable(true);
         sMinusButton.getStyleClass().add("danger"); //Aufrufname für die .css Datei
         schuetzeBox.getChildren().add(sMinusButton);
-        Tooltip tipsMinus = new Tooltip("Schützen löschen");
+        Tooltip tipsMinus = new Tooltip("Schützen aus der aktuellen Mannschaft entfernen");
         tipsMinus.setShowDelay(Duration.millis(300));
         sMinusButton.setTooltip(tipsMinus);
         sMinusButton.setOnAction(event -> {
