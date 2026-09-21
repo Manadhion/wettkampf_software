@@ -34,8 +34,15 @@ public class JdbcSaisonRepository implements SaisonRepository {
 
     @Override
     public Saison anlegen(int name) {
+        // Der Service ruft diese Operation innerhalb einer Transaktion auf.
+        jdbcTemplate.update("UPDATE fachdaten_revision SET version=version+1 WHERE id=TRUE");
+        jdbcTemplate.execute("LOCK TABLE saison IN SHARE ROW EXCLUSIVE MODE");
+        Integer bisher = jdbcTemplate.queryForObject("SELECT MAX(name) FROM saison", Integer.class);
         UUID id = UUID.randomUUID();
         jdbcTemplate.update("INSERT INTO saison(id, name, version) VALUES (?, ?, 0)", id, name);
+        if (bisher != null && name > bisher) {
+            jdbcTemplate.update("UPDATE schuetze SET mannschaft_id=NULL");
+        }
         return new Saison(id, name, 0);
     }
 

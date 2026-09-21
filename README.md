@@ -103,6 +103,11 @@ nicht erforderlich.
      Online-Passwort anmelden. Die Serveradresse ist bereits im Programm
      hinterlegt.
 2. **Saison anlegen** (oben links, `+` neben „Saison").
+   Wird eine spätere Saison als die bisher neueste angelegt, bleiben die
+   Mannschaften bestehen und starten mit leeren Schützenlisten. Schützen werden
+   für die neue Saison neu erfasst; historische Saisonmeldungen und Ergebnisse
+   bleiben erhalten. Das nachträgliche Anlegen einer älteren Saison leert die
+   aktuellen Listen nicht.
 3. **Wettkampftage** der Saison hinzufügen – jeweils mit Datum und ausrichtendem
    Verein.
 4. **Ligen, Mannschaften und Schützen** anlegen und die Mannschaften ihren Ligen,

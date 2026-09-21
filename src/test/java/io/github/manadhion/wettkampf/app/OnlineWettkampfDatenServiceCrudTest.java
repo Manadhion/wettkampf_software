@@ -27,6 +27,35 @@ import io.github.manadhion.wettkampf.data.Wettkampftage;
 class OnlineWettkampfDatenServiceCrudTest {
 
     @Test
+    void folgesaisonStartetOhneSchuetzenUndBewahrtHistorie() throws Exception {
+        SpeicherApi api = new SpeicherApi();
+        try (var service = new OnlineWettkampfDatenService(api)) {
+        service.saisonAnlegen(new Saison("alt", 2627));
+        service.altersklasseAnlegen(new Altersklasse("klasse", "Herren"));
+        service.mannschaftAnlegen(new Mannschaft("team", "Team", null, null));
+        service.schuetzeAnlegen(new Schuetze("s", "Max", "Muster", "team", "klasse"));
+        service.wettkampftagAnlegen(new Wettkampftage("tag", LocalDate.of(2026, 9, 20), "Verein", "alt"));
+        service.ergebnisSpeichern("s", "tag", 552);
+        service.saisonAnlegen(new Saison("historisch", 2526));
+        assertEquals(1, service.schuetzenVonMannschaft("team").size());
+        service.saisonAnlegen(new Saison("neu", 2728));
+        assertTrue(service.schuetzenVonMannschaft("team").isEmpty());
+        assertEquals(1, service.alleMannschaften().size());
+        assertEquals(552, service.gesamtErgebnisBeste3("team", "tag"));
+        assertEquals("team", service.saisonSchuetzeFinden("alt", "s").getMannschaftID());
+        assertNull(service.saisonSchuetzeFinden("neu", "s"));
+        service.schuetzeAktualisieren(new Schuetze("s", "Max", "Muster", "team", "klasse"));
+        assertThrows(IllegalArgumentException.class, () -> service.saisonAnlegen(new Saison("duplikat", 2728)));
+        assertEquals(1, service.schuetzenVonMannschaft("team").size());
+        warteAufSynchronisation(service);
+        }
+        try (var geladen = new OnlineWettkampfDatenService(api)) {
+            assertEquals(552, geladen.gesamtErgebnisBeste3("team", "tag"));
+            assertEquals(1, geladen.alleMannschaften().size());
+        }
+    }
+
+    @Test
     void verwaltetAlleOnlineFachdatenUndErgebnisAuswertungen() throws Exception {
         SpeicherApi api = new SpeicherApi();
         try (OnlineWettkampfDatenService service = new OnlineWettkampfDatenService(api)) {

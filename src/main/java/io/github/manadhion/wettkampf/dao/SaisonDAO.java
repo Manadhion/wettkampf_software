@@ -39,24 +39,35 @@ public class SaisonDAO {
      */
     public void insert(Saison saison) {
         
-        //erstellen oder ignorieren wenn es die Entität bereits gibt
-        String sql = "INSERT OR IGNORE INTO saison(id, name) "
-                + "VALUES(?,?)";
-
-        //Verbindung zu DB und arbeit ausführen
-        try (Connection con = DBController.getConnection();
-				PreparedStatement ps = con.prepareStatement(sql)){
-			
-			//set Values
-			ps.setString(1, saison.getId());
-            ps.setInt(2, saison.getName());
-			
-			ps.executeUpdate();
-
-		} catch (SQLException e) {
-			throw new RuntimeException("Tabelle 'Saison' konnte nicht angelegt werden", e);
-		}
-
+        try (Connection con = DBController.getConnection()) {
+            con.setAutoCommit(false);
+            try {
+                boolean neueFolgesaison;
+                try (Statement stmt = con.createStatement();
+                        ResultSet rs = stmt.executeQuery("SELECT MAX(name) FROM saison")) {
+                    rs.next();
+                    int bisher = rs.getInt(1);
+                    neueFolgesaison = !rs.wasNull() && saison.getName() > bisher;
+                }
+                try (PreparedStatement ps = con.prepareStatement(
+                        "INSERT OR IGNORE INTO saison(id, name) VALUES(?,?)")) {
+                    ps.setString(1, saison.getId());
+                    ps.setInt(2, saison.getName());
+                    if (ps.executeUpdate() == 1 && neueFolgesaison) {
+                        // Historische Meldungen und Ergebnisse bleiben erhalten.
+                        try (Statement stmt = con.createStatement()) {
+                            stmt.executeUpdate("UPDATE schuetze SET mannschaftid=NULL");
+                        }
+                    }
+                }
+                con.commit();
+            } catch (SQLException e) {
+                con.rollback();
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Saison konnte nicht angelegt werden", e);
+        }
     }
 
     /**

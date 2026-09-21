@@ -134,7 +134,19 @@ public final class OnlineWettkampfDatenService implements WettkampfDatenService,
         synchronized (sperre) { return saisons.values().stream().anyMatch(w -> w.name() == name); }
     }
     @Override public void saisonAnlegen(Saison wert) {
-        aendern(() -> saisons.put(wert.getId(), new OnlineSaison(wert.getId(), wert.getName(), 0)));
+        aendern(() -> {
+            if (saisons.containsKey(wert.getId())
+                    || saisons.values().stream().anyMatch(s -> s.name() == wert.getName())) {
+                throw new IllegalArgumentException("Die Saison existiert bereits.");
+            }
+            boolean neueFolgesaison = !saisons.isEmpty()
+                    && saisons.values().stream().allMatch(s -> wert.getName() > s.name());
+            saisons.put(wert.getId(), new OnlineSaison(wert.getId(), wert.getName(), 0));
+            if (neueFolgesaison) {
+                schuetzen.replaceAll((id, s) -> new OnlineSchuetze(s.id(), s.vorname(),
+                        s.nachname(), null, s.altersklasseId()));
+            }
+        });
     }
     @Override public void saisonAktualisieren(Saison wert) {
         aendern(() -> {
