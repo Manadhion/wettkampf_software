@@ -138,7 +138,9 @@ public class SchuetzeView extends Stage {
         alterBox.getChildren().add(alterCombo);
 
         //beim Bearbeiten die Altersklasse des Schützen vorauswählen
-        if (bearbeiten != null) {
+        if (bearbeiten == null) {
+            alterCombo.getSelectionModel().selectFirst();
+        } else {
             for (Altersklasse a : alterCombo.getItems()) {
                 if (a.getId().equals(bearbeiten.getAltersKlasse())) {
                     alterCombo.getSelectionModel().select(a);

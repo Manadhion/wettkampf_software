@@ -545,6 +545,7 @@ public class Main extends Application {
                     //Schützen dieser Mannschaft laden und Box aktivieren
                     schuetzeCombo.setItems(FXCollections.observableArrayList(
                         controller.schuetzenVonMannschaft(neueMannschaft.getId())));
+                    schuetzeCombo.getSelectionModel().selectFirst();
                     schuetzeCombo.setDisable(false);
                     sPlusButton.setDisable(false);
                     mMinusButton.setDisable(false);
