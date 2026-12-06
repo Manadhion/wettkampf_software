@@ -137,14 +137,15 @@ public class SaisonPdf {
 
         kopfbereich(doc, "Einzelergebnisse " + liga.getLigaName(), saison, tage);
 
-        //Spalten: Verein, Name, Durchschnitt und je Wettkampftag eine RWK-Spalte
-        PdfPTable tabelle = new PdfPTable(3 + tage.size());
+        //Spalten: Rang, Verein, Name, Durchschnitt und je Wettkampftag eine RWK-Spalte
+        PdfPTable tabelle = new PdfPTable(4 + tage.size());
         tabelle.setWidthPercentage(100);
         tabelle.setSpacingBefore(8);
         tabelle.setWidths(einzelBreiten(tage.size()));
         tabelle.setHeaderRows(1);
 
         //Kopfzeile
+        tabelle.addCell(kopf("Rang", Element.ALIGN_LEFT));
         tabelle.addCell(kopf("Verein", Element.ALIGN_LEFT));
         tabelle.addCell(kopf("Name", Element.ALIGN_LEFT));
         tabelle.addCell(kopf("Durchschnitt", Element.ALIGN_RIGHT));
@@ -154,40 +155,88 @@ public class SaisonPdf {
             rwk++;
         }
 
-        //je historischer Mannschaft der Liga deren Saisonmeldungen als Zeilen
+        //je historischer Mannschaft der Liga deren Saisonmeldungen als Zeilen einsammeln
+        List<EinzelZeile> zeilen = new ArrayList<>();
         for (Mannschaft m : mannschaftenDerLiga(liga, saison)) {
             for (SaisonSchuetze s : controller.saisonSchuetzenVonMannschaft(saison.getId(), m.getId())) {
 
-                tabelle.addCell(zelle(s.getMannschaftName(), Element.ALIGN_LEFT));
-                tabelle.addCell(zelle(s.getNachname() + " " + s.getVorname(), Element.ALIGN_LEFT));
+                EinzelZeile zeile = new EinzelZeile(s.getMannschaftName(), s.getNachname() + " " + s.getVorname());
 
                 //Ergebnisse des Schützen je Wettkampftag einsammeln, dabei Summe und Anzahl für den Durchschnitt bilden
-                int summe = 0;
-                int anzahl = 0;
-                List<String> werte = new ArrayList<>();
                 for (Wettkampftage tag : tage) {
                     Ergebnisse e = controller.ergebnisFuer(s.getSchuetzeID(), tag.getId());
                     if (e == null) {
                         //an diesem Tag nicht geschossen, Zelle bleibt leer
-                        werte.add("");
+                        zeile.werte.add("");
                     } else {
-                        werte.add(String.valueOf(e.getErgebnis()));
-                        summe += e.getErgebnis();
-                        anzahl++;
+                        zeile.werte.add(String.valueOf(e.getErgebnis()));
+                        zeile.summe += e.getErgebnis();
+                        zeile.anzahl++;
                     }
                 }
+                zeilen.add(zeile);
+            }
+        }
 
-                //Durchschnitt nur über die tatsächlich geschossenen Wettkampftage
-                String durchschnitt = (anzahl == 0) ? "" : String.format(Locale.GERMANY, "%.1f", summe / (double) anzahl);
-                tabelle.addCell(zelle(durchschnitt, Element.ALIGN_RIGHT));
-
-                for (String wert : werte) {
-                    tabelle.addCell(zelle(wert, Element.ALIGN_RIGHT));
+        //bester Durchschnitt zuerst, Schützen ohne Ergebnis ans Ende, bei Gleichstand nach Name
+        Collections.sort(zeilen, new Comparator<EinzelZeile>() {
+            @Override
+            public int compare(EinzelZeile a, EinzelZeile b) {
+                if (a.anzahl == 0 || b.anzahl == 0) {
+                    if (a.anzahl != b.anzahl) {
+                        return a.anzahl == 0 ? 1 : -1;
+                    }
+                } else {
+                    int vergleich = Double.compare(b.durchschnitt(), a.durchschnitt());
+                    if (vergleich != 0) {
+                        return vergleich;
+                    }
                 }
+                return a.name.compareToIgnoreCase(b.name);
+            }
+        });
+
+        //Rang fortlaufend vergeben, Schützen ohne Ergebnis erhalten keinen Rang
+        int rang = 1;
+        for (EinzelZeile zeile : zeilen) {
+            if (zeile.anzahl == 0) {
+                tabelle.addCell(zelle("", Element.ALIGN_LEFT));
+            } else {
+                tabelle.addCell(zelle(rang + ".", Element.ALIGN_LEFT));
+                rang++;
+            }
+            tabelle.addCell(zelle(zeile.verein, Element.ALIGN_LEFT));
+            tabelle.addCell(zelle(zeile.name, Element.ALIGN_LEFT));
+
+            //Durchschnitt nur über die tatsächlich geschossenen Wettkampftage
+            String durchschnitt = (zeile.anzahl == 0) ? "" : String.format(Locale.GERMANY, "%.1f", zeile.durchschnitt());
+            tabelle.addCell(zelle(durchschnitt, Element.ALIGN_RIGHT));
+
+            for (String wert : zeile.werte) {
+                tabelle.addCell(zelle(wert, Element.ALIGN_RIGHT));
             }
         }
 
         doc.add(tabelle);
+    }
+
+    //eine Zeile der Einzelergebnisse: Verein, Name, Ergebnis je Wettkampftag sowie Summe und Anzahl der geschossenen Tage
+    private static class EinzelZeile {
+        private final String verein;
+        private final String name;
+        private final List<String> werte = new ArrayList<>();
+        private int summe;
+        private int anzahl;
+
+        private EinzelZeile(String verein, String name) {
+            this.verein = verein;
+            this.name = name;
+        }
+
+        //Durchschnitt über die geschossenen Wettkampftage
+        private double durchschnitt() {
+            return summe / (double) anzahl;
+        }
     }
 
     private List<Mannschaft> mannschaftenDerLiga(Liga liga, Saison saison) {
@@ -209,13 +258,14 @@ public class SaisonPdf {
         return mannschaften;
     }
 
-    //relative Spaltenbreiten der Einzelergebnis-Tabelle: Verein und Name breiter, RWK-Spalten schmal
+    //relative Spaltenbreiten der Einzelergebnis-Tabelle: Verein und Name breiter, Rang und RWK-Spalten schmal
     private float[] einzelBreiten(int anzahlTage) {
-        float[] breiten = new float[3 + anzahlTage];
-        breiten[0] = 2.4f;  //Verein
-        breiten[1] = 3.0f;  //Name
-        breiten[2] = 1.5f;  //Durchschnitt
-        for (int i = 3; i < breiten.length; i++) {
+        float[] breiten = new float[4 + anzahlTage];
+        breiten[0] = 0.8f;  //Rang
+        breiten[1] = 2.4f;  //Verein
+        breiten[2] = 3.0f;  //Name
+        breiten[3] = 1.5f;  //Durchschnitt
+        for (int i = 4; i < breiten.length; i++) {
             breiten[i] = 1.1f;  //RWK-Spalten
         }
         return breiten;
