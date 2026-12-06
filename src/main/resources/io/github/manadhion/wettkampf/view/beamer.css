@@ -69,18 +69,21 @@
     -fx-font-size: 24px;
 }
 
-/* Zeilen in den Bereichen (z.B. Begegnungen) */
-.beamer-begegnung-zeile {
-    -fx-padding: 6 0 6 0;
+/* Tabelle der Begegnungen */
+.beamer-begegnungen {
+    -fx-hgap: 24;
+    -fx-vgap: 14;
+    -fx-padding: 6 0 0 0;
 }
 
+/* Zellen der Tabellen */
 .beamer-zeile {
-    -fx-fill: #e0e1dd;
+    -fx-text-fill: #e0e1dd;
     -fx-font-size: 26px;
 }
 
 .beamer-zeile-ergebnis {
-    -fx-fill: #ffd60a;
+    -fx-text-fill: #ffd60a;
     -fx-font-size: 26px;
     -fx-font-weight: bold;
 }
@@ -93,7 +96,7 @@
 }
 
 .beamer-tabelle-kopf {
-    -fx-fill: #778da9;
+    -fx-text-fill: #778da9;
     -fx-font-size: 22px;
     -fx-font-weight: bold;
 }

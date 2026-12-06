@@ -23,8 +23,11 @@ import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.Timeline;
+import javafx.beans.InvalidationListener;
+import javafx.beans.Observable;
 import javafx.event.ActionEvent;
 import javafx.event.EventHandler;
+import javafx.geometry.HPos;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
@@ -33,14 +36,17 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.image.ImageView;
 import javafx.scene.text.Text;
+import javafx.scene.transform.Scale;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
@@ -66,6 +72,10 @@ public class BeamerView extends Stage {
     private static final Duration SCROLL_HALT = Duration.seconds(2);
     private static final Duration SCROLL_DAUER = Duration.seconds(8);
 
+    //Entwurfsgröße der Anzeige; der Inhalt wird auf die tatsächliche Fenstergröße skaliert
+    private static final double ENTWURF_BREITE = 1920;
+    private static final double ENTWURF_HOEHE = 1080;
+
     //angezeigter Wettkampftag, dessen Saison und alle Ligen
     private Wettkampftage tag;
     private Saison saison;
@@ -77,6 +87,9 @@ public class BeamerView extends Stage {
     private Text uhrText = new Text();
     private Text pauseText = new Text();
     private BorderPane root = new BorderPane();
+
+    //Skalierung des Inhalts auf die Fenstergröße
+    private Scale skalierung = new Scale(1, 1, 0, 0);
 
     //Timelines für Rotation und Uhr
     private Timeline rotation;
@@ -131,8 +144,26 @@ public class BeamerView extends Stage {
         //Timelines starten
         timelinesStarten();
 
+        //Inhalt in der Entwurfsgröße aufbauen und als Ganzes auf das Fenster skalieren, damit bei jeder Beamer-Auflösung und Windows-Skalierung alles sichtbar bleibt
+        root.getTransforms().add(skalierung);
+        root.setMinSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        root.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        Pane huelle = new Pane(root);
+        huelle.getStyleClass().add("beamer-root"); //Aufrufname für die .css Datei
+
         //Scene auf die Bildschirmgröße festlegen, damit sie nicht auf die (evtl. riesige) Wunschgröße des Inhalts anwächst
-        Scene scene = new Scene(root, bildschirm.getWidth(), bildschirm.getHeight());
+        Scene scene = new Scene(huelle, bildschirm.getWidth(), bildschirm.getHeight());
+
+        //bei jeder Größenänderung des Fensters die Skalierung neu berechnen
+        InvalidationListener groessenAenderung = new InvalidationListener() {
+            @Override
+            public void invalidated(Observable o) {
+                skalierungAnpassen(scene.getWidth(), scene.getHeight());
+            }
+        };
+        scene.widthProperty().addListener(groessenAenderung);
+        scene.heightProperty().addListener(groessenAenderung);
+        skalierungAnpassen(scene.getWidth(), scene.getHeight());
 
         //beamer.css einbinden
         scene.getStylesheets().add(getClass().getResource("/io/github/manadhion/wettkampf/view/beamer.css").toExternalForm());
@@ -164,6 +195,17 @@ public class BeamerView extends Stage {
         });
 
         setScene(scene);
+    }
+
+    //Skalierungsfaktor so wählen, dass die Entwurfsgröße vollständig ins Fenster passt; der Inhalt füllt das Fenster dabei ganz aus
+    private void skalierungAnpassen(double breite, double hoehe) {
+        if (breite <= 0 || hoehe <= 0) {
+            return;
+        }
+        double faktor = Math.min(breite / ENTWURF_BREITE, hoehe / ENTWURF_HOEHE);
+        skalierung.setX(faktor);
+        skalierung.setY(faktor);
+        root.setPrefSize(breite / faktor, hoehe / faktor);
     }
 
     //Kopfzeile mit Saison, Liga-Name + Position und Uhr
@@ -282,9 +324,13 @@ public class BeamerView extends Stage {
             return box;
         }
 
-        //Tabelle mit Spalten: Platz, Mannschaft, Punkte, Ringe
+        //Tabelle mit Spalten: Platz, Mannschaft, Punkte, Ringe; nur der Mannschaftsname wird bei Platzmangel gekürzt
         GridPane tabelle = new GridPane();
         tabelle.getStyleClass().add("beamer-tabelle"); //Aufrufname für die .css Datei
+        tabelle.getColumnConstraints().add(festeSpalte(HPos.LEFT));
+        tabelle.getColumnConstraints().add(kuerzbareSpalte(HPos.LEFT));
+        tabelle.getColumnConstraints().add(festeSpalte(HPos.CENTER));
+        tabelle.getColumnConstraints().add(festeSpalte(HPos.RIGHT));
 
         //Kopfzeile der Tabelle
         tabelle.add(kopfZelle("Pl."), 0, 0);
@@ -321,6 +367,14 @@ public class BeamerView extends Stage {
         //merkt sich, ob für diese Liga überhaupt eine Begegnung dabei war
         boolean gefunden = false;
 
+        //Tabelle mit Spalten: Heimmannschaft, Ergebnis, Gegnermannschaft; nur die Namen werden bei Platzmangel gekürzt
+        GridPane tabelle = new GridPane();
+        tabelle.getStyleClass().add("beamer-begegnungen"); //Aufrufname für die .css Datei
+        tabelle.getColumnConstraints().add(kuerzbareSpalte(HPos.RIGHT));
+        tabelle.getColumnConstraints().add(festeSpalte(HPos.CENTER));
+        tabelle.getColumnConstraints().add(kuerzbareSpalte(HPos.LEFT));
+        int zeileNr = 0;
+
         for (Begegnung b : begegnungen) {
 
             //Mannschaften der Begegnung holen
@@ -341,19 +395,10 @@ public class BeamerView extends Stage {
             //eine Zeile je Begegnung: Heimmannschaft - Ergebnis : Ergebnis - Gegnermannschaft
             String heimName = b.getHeimName() == null ? heim.getName() : b.getHeimName();
             String gegnerName = b.getGegnerName() == null ? gegner.getName() : b.getGegnerName();
-            Text heimText = new Text(heimName);
-            heimText.getStyleClass().add("beamer-zeile"); //Aufrufname für die .css Datei
-
-            Text ergebnisText = new Text("   " + gesamtHeim + " : " + gesamtGegner + "   ");
-            ergebnisText.getStyleClass().add("beamer-zeile-ergebnis"); //Aufrufname für die .css Datei
-
-            Text gegnerText = new Text(gegnerName);
-            gegnerText.getStyleClass().add("beamer-zeile"); //Aufrufname für die .css Datei
-
-            HBox zeile = new HBox(heimText, ergebnisText, gegnerText);
-            zeile.setAlignment(Pos.CENTER_LEFT);
-            zeile.getStyleClass().add("beamer-begegnung-zeile"); //Aufrufname für die .css Datei
-            box.getChildren().add(zeile);
+            tabelle.add(zelle(heimName), 0, zeileNr);
+            tabelle.add(ergebnisZelle(gesamtHeim + " : " + gesamtGegner), 1, zeileNr);
+            tabelle.add(zelle(gegnerName), 2, zeileNr);
+            zeileNr++;
         }
 
         //keine Begegnung in dieser Liga -> Hinweis anzeigen
@@ -361,6 +406,8 @@ public class BeamerView extends Stage {
             Text hinweis = new Text("Keine Begegnungen");
             hinweis.getStyleClass().add("beamer-platzhalter"); //Aufrufname für die .css Datei
             box.getChildren().add(hinweis);
+        } else {
+            box.getChildren().add(tabelle);
         }
 
         return box;
@@ -419,9 +466,13 @@ public class BeamerView extends Stage {
             }
         });
 
-        //Tabelle mit Spalten: Platz, Name, Mannschaft, Ergebnis
+        //Tabelle mit Spalten: Platz, Name, Mannschaft, Ergebnis; Platz und Ergebnis bleiben immer sichtbar, lange Namen werden gekürzt
         GridPane tabelle = new GridPane();
         tabelle.getStyleClass().add("beamer-tabelle"); //Aufrufname für die .css Datei
+        tabelle.getColumnConstraints().add(festeSpalte(HPos.LEFT));
+        tabelle.getColumnConstraints().add(kuerzbareSpalte(HPos.LEFT));
+        tabelle.getColumnConstraints().add(kuerzbareSpalte(HPos.LEFT));
+        tabelle.getColumnConstraints().add(festeSpalte(HPos.RIGHT));
 
         //Kopfzeile der Tabelle
         tabelle.add(kopfZelle("Pl."), 0, 0);
@@ -470,25 +521,40 @@ public class BeamerView extends Stage {
         return mannschaften;
     }
 
+    //Tabellenspalte, die nie schmaler als ihr Inhalt wird (Platz, Punkte, Ergebnisse)
+    private ColumnConstraints festeSpalte(HPos ausrichtung) {
+        ColumnConstraints spalte = new ColumnConstraints();
+        spalte.setMinWidth(Region.USE_PREF_SIZE);
+        spalte.setHalignment(ausrichtung);
+        return spalte;
+    }
+
+    //Tabellenspalte, die bei Platzmangel schmaler wird; zu lange Namen enden dann mit "…"
+    private ColumnConstraints kuerzbareSpalte(HPos ausrichtung) {
+        ColumnConstraints spalte = new ColumnConstraints();
+        spalte.setHalignment(ausrichtung);
+        return spalte;
+    }
+
     //eine Kopf-Zelle der Tabelle
-    private Text kopfZelle(String text) {
-        Text t = new Text(text);
-        t.getStyleClass().add("beamer-tabelle-kopf"); //Aufrufname für die .css Datei
-        return t;
+    private Label kopfZelle(String text) {
+        Label l = new Label(text);
+        l.getStyleClass().add("beamer-tabelle-kopf"); //Aufrufname für die .css Datei
+        return l;
     }
 
     //eine normale Zelle der Tabelle
-    private Text zelle(String text) {
-        Text t = new Text(text);
-        t.getStyleClass().add("beamer-zeile"); //Aufrufname für die .css Datei
-        return t;
+    private Label zelle(String text) {
+        Label l = new Label(text);
+        l.getStyleClass().add("beamer-zeile"); //Aufrufname für die .css Datei
+        return l;
     }
 
     //eine Ergebnis-Zelle der Tabelle (hervorgehoben)
-    private Text ergebnisZelle(String text) {
-        Text t = new Text(text);
-        t.getStyleClass().add("beamer-zeile-ergebnis"); //Aufrufname für die .css Datei
-        return t;
+    private Label ergebnisZelle(String text) {
+        Label l = new Label(text);
+        l.getStyleClass().add("beamer-zeile-ergebnis"); //Aufrufname für die .css Datei
+        return l;
     }
 
     //zur nächsten Liga wechseln (umlaufend)

@@ -57,6 +57,6 @@ class GitHubAktualisierungsdienstTest {
 
     @Test
     void buildSchreibtDiePomVersionInDieAnwendung() {
-        assertEquals("1.3.3", Anwendungsversion.aktuell());
+        assertEquals("1.3.4", Anwendungsversion.aktuell());
     }
 }
